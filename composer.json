@@ -2,7 +2,7 @@
     "name": "marco-acorte/tb2evolution",
     "description": "Converts Thunderbird message filters to the Evolution format",
     "type": "project",
-    "license": "proprietary",
+    "license": "MIT",
     "require": {
         "php": ">=8.1",
         "ext-dom": "*"

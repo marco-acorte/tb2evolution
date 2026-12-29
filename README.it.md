@@ -49,3 +49,7 @@ In installazione, una regola con lo stesso titolo e la stessa origine di una esi
 ```bash
 composer test
 ```
+
+## Licenza
+
+[MIT](LICENSE)

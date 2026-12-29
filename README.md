@@ -49,3 +49,7 @@ When installing, a rule with the same title and source as an existing one replac
 ```bash
 composer test
 ```
+
+## License
+
+[MIT](LICENSE)
