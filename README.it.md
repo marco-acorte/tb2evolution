@@ -2,11 +2,14 @@
 
 [English](README.md)
 
-Converte i filtri messaggi di Thunderbird (`msgFilterRules.dat`) nel formato di Evolution (`filters.xml`).
+Due strumenti a riga di comando:
+
+- `tb2evolution.php` converte i filtri messaggi di Thunderbird (`msgFilterRules.dat`) nel formato di Evolution (`filters.xml`);
+- `apply-rules.php` accede ai server IMAP e [applica le regole di un `filters.xml`](#applicare-le-regole-sul-server).
 
 ## Requisiti
 
-PHP 8.1 o successivo con l'estensione `dom`.
+PHP 8.1 o successivo con l'estensione `dom`. `apply-rules.php` richiede anche `iconv`, `mbstring` e `openssl`; l'estensione `imap` non è usata.
 
 ## Uso
 
@@ -43,6 +46,51 @@ In installazione, una regola con lo stesso titolo e la stessa origine di una esi
 
 - In Thunderbird un filtro vale per un solo account; in Evolution vale per la posta di tutti gli account.
 - "Cambia priorità", etichette personalizzate, risposte automatiche, inoltri e azioni sul server POP3 non vengono convertiti.
+
+## Applicare le regole sul server
+
+```bash
+mkdir -p ~/.config/tb2evolution
+cp apply-rules.example.ini ~/.config/tb2evolution/accounts.ini   # poi modificalo
+./apply-rules.php --dry-run -v    # mostra cosa succederebbe
+./apply-rules.php                 # lo esegue
+```
+
+Non serve che Evolution o Thunderbird siano installati. `./apply-rules.php --help` elenca tutte le opzioni.
+
+### File degli account
+
+C'è una sezione per account, vedi [apply-rules.example.ini](apply-rules.example.ini). `folder_uid` è la parte dopo `folder://` negli URI delle cartelle di `filters.xml`.
+
+- Un account esegue le regole che spostano o copiano nelle sue cartelle.
+- Una regola senza cartella di destinazione (solo elimina o contrassegna) viene eseguita solo sugli account che ne indicano il titolo in `rules[]`.
+
+### Password e cron
+
+La password viene letta dalla variabile d'ambiente indicata da `password_env`, altrimenti viene chiesta sul terminale. Non è accettata nel file degli account.
+
+Cron non può chiederla, quindi per le esecuzioni automatiche la variabile deve essere impostata, per esempio da un file leggibile solo da te (`chmod 600`). In questo caso la password è salvata in chiaro su disco.
+
+```bash
+# ~/.config/tb2evolution/env
+export MAIL_PASSWORD_WORK='segreta'
+```
+
+```cron
+*/10 * * * * . $HOME/.config/tb2evolution/env && php /percorso/di/tb2evolution/apply-rules.php -q
+```
+
+Con `-q` vengono stampati solo gli errori; senza, cron invia per mail anche ogni azione. Un'esecuzione termina senza fare nulla se la precedente è ancora in corso.
+
+### Comportamento
+
+- A ogni esecuzione vengono controllati tutti i messaggi della cartella (predefinita: INBOX), non solo quelli nuovi. Un messaggio che vi riporti, o a cui togli il contrassegno, viene elaborato di nuovo.
+- "Elimina" sposta il messaggio nel cestino.
+- Un messaggio viene copiato una sola volta: viene marcato con una parola chiave `tb2e-copied-…`.
+- Le regole disattivate e quelle in uscita sono ignorate. Una condizione o azione non supportata (come eseguire un programma, inoltrare o riprodurre un suono) ferma l'esecuzione prima di qualsiasi modifica.
+- Le cartelle mancanti vengono rilevate prima di toccare i messaggi dell'account.
+- "Il corpo contiene" usa la ricerca del server IMAP, i cui risultati possono differire da quelli di Evolution.
+- L'accesso avviene solo con password: gli account che richiedono OAuth2 non sono supportati.
 
 ## Test
 

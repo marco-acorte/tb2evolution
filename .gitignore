@@ -2,5 +2,6 @@
 filters.xml
 filters.xml.bak-*
 msgFilterRules.dat
+accounts.ini
 
 /vendor/
