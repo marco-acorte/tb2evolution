@@ -1,0 +1,6 @@
+# contengono indirizzi e oggetti dei messaggi
+filters.xml
+filters.xml.bak-*
+msgFilterRules.dat
+
+/vendor/
