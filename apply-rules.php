@@ -543,6 +543,14 @@ function listFolders(Imap $imap): array
     return $folders;
 }
 
+/** Server name of the Trash folder, null if there is none. */
+function trashFolder(array $folders, array $account): ?string
+{
+    return $account['trash'] !== null
+        ? serverFolder($account['trash'], $folders['delimiter'])
+        : ($folders['trash'] ?? (isset($folders['names']['Trash']) ? 'Trash' : null));
+}
+
 /** @return array<string,mixed> FETCH items by upper-case name */
 function fetchItems(array $list): array
 {
@@ -592,9 +600,7 @@ function applyRules(Imap $imap, array $rules, array $account, bool $dryRun, call
 
     $folders = listFolders($imap);
     $source = serverFolder($account['folder'], $folders['delimiter']);
-    $trash = $account['trash'] !== null
-        ? serverFolder($account['trash'], $folders['delimiter'])
-        : ($folders['trash'] ?? (isset($folders['names']['Trash']) ? 'Trash' : null));
+    $trash = trashFolder($folders, $account);
 
     // every problem must show up before the first message is touched
     $required = [$source];
@@ -955,8 +961,8 @@ function applyMain(array $argv): int
     return $status;
 }
 
-// tests define the constant to load the functions only
-if (PHP_SAPI === 'cli' && !defined('TB2EVOLUTION_TEST')) {
+// tests and apply-retention.php define a constant to load the functions only
+if (PHP_SAPI === 'cli' && !defined('TB2EVOLUTION_TEST') && !defined('TB2EVOLUTION_LIBRARY')) {
     try {
         exit(applyMain($_SERVER['argv']));
     } catch (RuntimeException $e) {

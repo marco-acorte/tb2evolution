@@ -2,14 +2,15 @@
 
 [English](README.md)
 
-Due strumenti a riga di comando:
+Tre strumenti a riga di comando:
 
 - `tb2evolution.php` converte i filtri messaggi di Thunderbird (`msgFilterRules.dat`) nel formato di Evolution (`filters.xml`);
-- `apply-rules.php` accede ai server IMAP e [applica le regole di un `filters.xml`](#applicare-le-regole-sul-server).
+- `apply-rules.php` accede ai server IMAP e [applica le regole di un `filters.xml`](#applicare-le-regole-sul-server);
+- `apply-retention.php` [elimina i messaggi vecchi](#conservazione) dalle cartelle IMAP.
 
 ## Requisiti
 
-PHP 8.1 o successivo con l'estensione `dom`. `apply-rules.php` richiede anche `iconv`, `mbstring` e `openssl`; l'estensione `imap` non è usata.
+PHP 8.1 o successivo con l'estensione `dom`. I due strumenti IMAP richiedono anche `iconv`, `mbstring` e `openssl`; l'estensione `imap` non è usata.
 
 ## Uso
 
@@ -91,6 +92,33 @@ Con `-q` vengono stampati solo gli errori; senza, cron invia per mail anche ogni
 - Le cartelle mancanti vengono rilevate prima di toccare i messaggi dell'account.
 - "Il corpo contiene" usa la ricerca del server IMAP, i cui risultati possono differire da quelli di Evolution.
 - L'accesso avviene solo con password: gli account che richiedono OAuth2 non sono supportati.
+
+## Conservazione
+
+`apply-retention.php` elimina i messaggi più vecchi di un certo numero di giorni. Prende server e accesso dal file degli account qui sopra e le regole da un secondo file:
+
+```bash
+cp apply-retention.example.ini ~/.config/tb2evolution/retention.ini   # poi modificalo
+./apply-retention.php --dry-run -v    # elenca cosa verrebbe eliminato
+./apply-retention.php                 # elimina
+```
+
+```ini
+[acortech]                ; una sezione di accounts.ini
+rule[] = "30 INBOX/Cron"  ; giorni, poi cartella
+rule[] = "60 Trash"
+```
+
+- I messaggi vecchi vengono spostati nel cestino. Una regola su `Trash`, il cestino dell'account, li elimina **definitivamente**.
+- L'età si conta da quando il server ha ricevuto il messaggio, non da quando è arrivato nella cartella. Con le regole qui sopra, un messaggio che ha già più di 60 giorni quando arriva nel cestino viene distrutto dall'esecuzione successiva.
+- I messaggi non letti non vengono mai eliminati. Quelli contrassegnati sì.
+- Le sottocartelle non sono incluse: ogni cartella richiede la sua regola.
+
+Si esegue da cron come `apply-rules.php`, per esempio una volta al giorno:
+
+```cron
+30 3 * * * . $HOME/.config/tb2evolution/env && php /percorso/di/tb2evolution/apply-retention.php -q
+```
 
 ## Test
 

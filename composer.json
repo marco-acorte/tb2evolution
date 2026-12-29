@@ -12,12 +12,14 @@
     },
     "bin": [
         "tb2evolution.php",
-        "apply-rules.php"
+        "apply-rules.php",
+        "apply-retention.php"
     ],
     "scripts": {
         "test": [
             "@php test.php",
-            "@php test-apply-rules.php"
+            "@php test-apply-rules.php",
+            "@php test-apply-retention.php"
         ]
     }
 }

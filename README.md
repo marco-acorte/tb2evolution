@@ -2,14 +2,15 @@
 
 [Italiano](README.it.md)
 
-Two command line tools:
+Three command line tools:
 
 - `tb2evolution.php` converts Thunderbird message filters (`msgFilterRules.dat`) to the Evolution format (`filters.xml`);
-- `apply-rules.php` logs in to IMAP servers and [applies the rules of a `filters.xml`](#applying-the-rules-on-the-server).
+- `apply-rules.php` logs in to IMAP servers and [applies the rules of a `filters.xml`](#applying-the-rules-on-the-server);
+- `apply-retention.php` [deletes old messages](#retention) from IMAP folders.
 
 ## Requirements
 
-PHP 8.1 or later with the `dom` extension. `apply-rules.php` also needs `iconv`, `mbstring` and `openssl`; the `imap` extension is not used.
+PHP 8.1 or later with the `dom` extension. The two IMAP tools also need `iconv`, `mbstring` and `openssl`; the `imap` extension is not used.
 
 ## Usage
 
@@ -91,6 +92,33 @@ With `-q` only errors are printed; without it, cron also mails every action. A r
 - Missing folders are detected before any message of the account is touched.
 - "Body contains" uses the search of the IMAP server, whose results can differ from those of Evolution.
 - Login is by password only: accounts that require OAuth2 are not supported.
+
+## Retention
+
+`apply-retention.php` deletes the messages that are older than a given number of days. It takes host and login from the accounts file above and the rules from a second file:
+
+```bash
+cp apply-retention.example.ini ~/.config/tb2evolution/retention.ini   # then edit it
+./apply-retention.php --dry-run -v    # lists what would be deleted
+./apply-retention.php                 # deletes it
+```
+
+```ini
+[acortech]                ; a section of accounts.ini
+rule[] = "30 INBOX/Cron"  ; days, then folder
+rule[] = "60 Trash"
+```
+
+- Old messages are moved to Trash. A rule on `Trash`, the Trash folder of the account, deletes them **permanently**.
+- The age counts from the date the server received the message, not from when it reached the folder. With the rules above, a message that is already more than 60 days old when it gets to Trash is destroyed by the next run.
+- Unread messages are never deleted. Flagged ones are.
+- Subfolders are not included: each folder needs its own rule.
+
+It runs from cron like `apply-rules.php`, for example once a day:
+
+```cron
+30 3 * * * . $HOME/.config/tb2evolution/env && php /path/to/tb2evolution/apply-retention.php -q
+```
 
 ## Tests
 
