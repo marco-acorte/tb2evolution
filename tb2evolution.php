@@ -9,16 +9,16 @@ declare(strict_types=1);
  */
 
 const HELP = <<<'TXT'
-Uso: tb2evolution.php [opzioni] [PROFILO | msgFilterRules.dat ...]
+Usage: tb2evolution.php [options] [PROFILE | msgFilterRules.dat ...]
 
-Senza argomenti usa il profilo predefinito di Thunderbird.
+Without arguments, the default Thunderbird profile is used.
 
-  -o, --output FILE   scrive il risultato in FILE (predefinito: stdout)
-  -i, --install       unisce i filtri in ~/.config/evolution/mail/filters.xml
-                      (Evolution deve essere chiuso; viene creata una copia di backup)
-  -m, --map ACC=UID   associa l'account Thunderbird ACC (utente@server) all'account
-                      Evolution UID ("local" = Sul computer locale). Ripetibile.
-  -h, --help          mostra questo aiuto
+  -o, --output FILE   write the result to FILE (default: stdout)
+  -i, --install       merge the filters into ~/.config/evolution/mail/filters.xml
+                      (Evolution must be closed; a backup copy is created)
+  -m, --map ACC=UID   map the Thunderbird account ACC (user@server) to the
+                      Evolution account UID ("local" = On This Computer). Repeatable.
+  -h, --help          show this help
 
 TXT;
 
@@ -109,13 +109,13 @@ function parseCondition(string $condition): array
             }
         }
         if ($i >= $length) {
-            throw new UnexpectedValueException("condizione non valida: $condition");
+            throw new UnexpectedValueException("invalid condition: $condition");
         }
         $term = str_replace('\\"', '"', substr($condition, $open + 1, $i - $open - 1));
         $pos = $i + 1;
 
         if (!preg_match('/^\s*(?:"([^"]*)"|([^,]*)),([^,]*),(.*)$/s', $term, $m)) {
-            throw new UnexpectedValueException("condizione non valida: $term");
+            throw new UnexpectedValueException("invalid condition: $term");
         }
         $value = ltrim($m[4]);
         if (str_starts_with($value, '"')) {
@@ -227,7 +227,7 @@ function camelEncode(string $text, string $extra): string
 function parseFolderUri(string $uri): array
 {
     if (!preg_match('#^(imap|mailbox)://(?:([^/]*)@)?([^/@]+)/(.+)$#', $uri, $m)) {
-        throw new UnexpectedValueException("cartella non riconosciuta: $uri");
+        throw new UnexpectedValueException("unrecognized folder: $uri");
     }
     [, $scheme, $user, $host, $path] = $m;
     $host = rawurldecode($host);
@@ -247,7 +247,7 @@ function folderUri(string $tbUri, array $accounts): string
     $uid = $account === 'local' ? 'local' : ($accounts[$account] ?? null);
     if ($uid === null) {
         throw new UnexpectedValueException(
-            "account $account non presente in Evolution (aggiungilo, oppure usa --map $account=UID)"
+            "account $account not found in Evolution (add it, or use --map $account=UID)"
         );
     }
 
@@ -296,11 +296,11 @@ function convertActions(array $actions, array $accounts, array &$warnings): arra
                 if (isset(LABELS[$value])) {
                     $flags[] = part('label', ['option', 'label', LABELS[$value]]);
                 } else {
-                    $warnings[] = "etichetta personalizzata '$value' non convertita";
+                    $warnings[] = "custom tag '$value' not converted";
                 }
                 break;
             default:
-                $warnings[] = "azione '$action" . ($value !== '' ? " $value" : '') . "' non supportata";
+                $warnings[] = "unsupported action '$action" . ($value !== '' ? " $value" : '') . "'";
         }
     }
 
@@ -322,9 +322,9 @@ function convertRule(array $rule, array $accounts, array &$warnings): array
     $local = [];
     $skip = function (string $reason) use (&$warnings, &$local, $rule): array {
         foreach ($local as $message) {
-            $warnings[] = "«{$rule['name']}»: $message";
+            $warnings[] = "\"{$rule['name']}\": $message";
         }
-        $warnings[] = "«{$rule['name']}»: NON CONVERTITO, $reason";
+        $warnings[] = "\"{$rule['name']}\": NOT CONVERTED, $reason";
         return [];
     };
 
@@ -332,7 +332,7 @@ function convertRule(array $rule, array $accounts, array &$warnings): array
         $terms = parseCondition($rule['condition']);
         $bools = array_unique(array_column(array_filter($terms), 'bool'));
         if (count($bools) > 1) {
-            return $skip('mescola condizioni AND e OR');
+            return $skip('mixes AND and OR conditions');
         }
         $grouping = ($bools[0] ?? 'AND') === 'OR' ? 'any' : 'all';
 
@@ -343,20 +343,20 @@ function convertRule(array $rule, array $accounts, array &$warnings): array
                 $conditions[] = $converted;
                 continue;
             }
-            $text = "condizione ({$term['attr']},{$term['op']},{$term['value']}) non supportata";
+            $text = "unsupported condition ({$term['attr']},{$term['op']},{$term['value']})";
             // togliere una condizione da un AND allargherebbe il filtro
             if ($grouping === 'all') {
                 return $skip($text);
             }
-            $local[] = "$text, ignorata";
+            $local[] = "$text, ignored";
         }
         if (!$conditions) {
-            return $skip('nessuna condizione utilizzabile');
+            return $skip('no usable condition');
         }
 
         $actions = convertActions($rule['actions'], $accounts, $local);
         if (!$actions) {
-            return $skip('nessuna azione utilizzabile');
+            return $skip('no usable action');
         }
     } catch (UnexpectedValueException $e) {
         return $skip($e->getMessage());
@@ -373,14 +373,14 @@ function convertRule(array $rule, array $accounts, array &$warnings): array
     $enabled = $rule['enabled'];
     if (!$sources) {
         if (!($type & 16)) {
-            return $skip("tipo di filtro $type non supportato");
+            return $skip("unsupported filter type $type");
         }
         $sources = ['incoming'];
         $enabled = false;
-        $local[] = 'filtro solo manuale: creato disattivato';
+        $local[] = 'manual-only filter: created disabled';
     }
     foreach ($local as $message) {
-        $warnings[] = "«{$rule['name']}»: $message";
+        $warnings[] = "\"{$rule['name']}\": $message";
     }
 
     return array_map(fn (string $source) => [
@@ -446,7 +446,7 @@ function buildXml(array $rules, ?string $existing = null): string
 
     if ($existing !== null && trim($existing) !== '') {
         if (!@$document->loadXML($existing) || $document->documentElement->nodeName !== 'filteroptions') {
-            throw new RuntimeException('il filters.xml esistente non è valido: nessuna modifica effettuata');
+            throw new RuntimeException('the existing filters.xml is not valid: nothing was changed');
         }
         $root = $document->documentElement;
     } else {
@@ -638,7 +638,7 @@ function writeFile(string $path, string $content): void
 {
     $temporary = "$path.tmp";
     if (@file_put_contents($temporary, $content) !== strlen($content) || !@rename($temporary, $path)) {
-        throw new RuntimeException("impossibile scrivere $path");
+        throw new RuntimeException("cannot write $path");
     }
 }
 
@@ -664,26 +664,26 @@ function main(array $argv): int
                 break;
             case '-o':
             case '--output':
-                $output = array_shift($arguments) ?? throw new RuntimeException("manca il file dopo $argument");
+                $output = array_shift($arguments) ?? throw new RuntimeException("missing file after $argument");
                 break;
             case '-m':
             case '--map':
                 $pair = explode('=', array_shift($arguments) ?? '', 2);
                 if (count($pair) !== 2 || $pair[0] === '' || $pair[1] === '') {
-                    throw new RuntimeException('--map richiede utente@server=UID');
+                    throw new RuntimeException('--map requires user@server=UID');
                 }
                 $overrides[strtolower($pair[0])] = $pair[1];
                 break;
             default:
                 if (str_starts_with($argument, '-')) {
-                    throw new RuntimeException("opzione sconosciuta: $argument (vedi --help)");
+                    throw new RuntimeException("unknown option: $argument (see --help)");
                 }
                 $inputs[] = $argument;
         }
     }
 
     if (!$inputs) {
-        $inputs = [findProfile() ?? throw new RuntimeException('profilo Thunderbird non trovato: indicalo come argomento')];
+        $inputs = [findProfile() ?? throw new RuntimeException('Thunderbird profile not found: pass it as an argument')];
     }
 
     $files = [];
@@ -695,7 +695,7 @@ function main(array $argv): int
                 $files[] = [$label, $file];
             }
         } else {
-            throw new RuntimeException("$input non è un profilo né un file di filtri");
+            throw new RuntimeException("$input is neither a profile nor a filter file");
         }
     }
 
@@ -704,7 +704,7 @@ function main(array $argv): int
     foreach ($files as [$label, $file]) {
         $content = file_get_contents($file);
         if ($content === false) {
-            throw new RuntimeException("impossibile leggere $file");
+            throw new RuntimeException("cannot read $file");
         }
         foreach (parseFilterFile($content) as $rule) {
             $sources[] = [$label, $rule];
@@ -723,7 +723,7 @@ function main(array $argv): int
     $warnings = [];
     $disabled = array_column(array_filter($evolution, fn ($a) => !$a['enabled']), 'uid');
     foreach (array_intersect($accounts, $disabled) as $account => $uid) {
-        $warnings[] = "l'account $account è disattivato in Evolution: riattivalo prima di usare i filtri";
+        $warnings[] = "account $account is disabled in Evolution: enable it before using the filters";
     }
     $converted = 0;
     foreach ($sources as [$label, $rule]) {
@@ -742,31 +742,31 @@ function main(array $argv): int
     foreach ($warnings as $warning) {
         fwrite(STDERR, "! $warning\n");
     }
-    fwrite(STDERR, sprintf("Convertiti %d filtri su %d.\n", $converted, count($sources)));
+    fwrite(STDERR, sprintf("Converted %d of %d filters.\n", $converted, count($sources)));
     if (!$rules) {
-        fwrite(STDERR, "Niente da scrivere.\n");
+        fwrite(STDERR, "Nothing to write.\n");
         return 1;
     }
 
     if ($install) {
         if (evolutionIsRunning()) {
-            throw new RuntimeException('Evolution è in esecuzione: chiudilo (evolution --quit) e riprova');
+            throw new RuntimeException('Evolution is running: close it (evolution --quit) and try again');
         }
         $target = evolutionConfigDir() . '/mail/filters.xml';
         if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0700, true)) {
-            throw new RuntimeException('impossibile creare ' . dirname($target));
+            throw new RuntimeException('cannot create ' . dirname($target));
         }
         $existing = is_file($target) ? (string) file_get_contents($target) : null;
         $xml = buildXml($rules, $existing);
         if ($existing !== null) {
             $backup = $target . '.bak-' . date('Ymd-His');
             if (!copy($target, $backup)) {
-                throw new RuntimeException("impossibile creare il backup $backup");
+                throw new RuntimeException("cannot create the backup $backup");
             }
             fwrite(STDERR, "Backup: $backup\n");
         }
         writeFile($target, $xml);
-        fwrite(STDERR, "Installato in $target\n");
+        fwrite(STDERR, "Installed in $target\n");
     }
 
     if ($output !== null) {
@@ -783,7 +783,7 @@ if (PHP_SAPI === 'cli' && !defined('TB2EVOLUTION_TEST')) {
     try {
         exit(main($_SERVER['argv']));
     } catch (RuntimeException $e) {
-        fwrite(STDERR, "Errore: {$e->getMessage()}\n");
+        fwrite(STDERR, "Error: {$e->getMessage()}\n");
         exit(1);
     }
 }

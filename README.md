@@ -1,48 +1,50 @@
 # tb2evolution
 
-Converte i filtri messaggi di Thunderbird (`msgFilterRules.dat`) nel formato di Evolution (`filters.xml`).
+[Italiano](README.it.md)
 
-## Requisiti
+Converts Thunderbird message filters (`msgFilterRules.dat`) to the Evolution format (`filters.xml`).
 
-PHP 8.1 o successivo con l'estensione `dom`.
+## Requirements
 
-## Uso
+PHP 8.1 or later with the `dom` extension.
+
+## Usage
 
 ```bash
-./tb2evolution.php -o filters.xml   # anteprima, dal profilo predefinito di Thunderbird
+./tb2evolution.php -o filters.xml   # preview, from the default Thunderbird profile
 evolution --quit
-./tb2evolution.php --install        # unisce in ~/.config/evolution/mail/filters.xml
+./tb2evolution.php --install        # merges into ~/.config/evolution/mail/filters.xml
 ```
 
-Si possono indicare un profilo o singoli file `msgFilterRules.dat` come argomenti.
+You can pass a profile directory or individual `msgFilterRules.dat` files as arguments.
 
-| Opzione | Effetto |
+| Option | Effect |
 |---|---|
-| `-o`, `--output FILE` | scrive il risultato in `FILE` (predefinito: stdout) |
-| `-i`, `--install` | unisce ai filtri di Evolution, con backup del file esistente |
-| `-m`, `--map utente@server=UID` | associa un account Thunderbird a un account Evolution (`local` = Sul computer locale) |
-| `-h`, `--help` | mostra l'aiuto |
+| `-o`, `--output FILE` | writes the result to `FILE` (default: stdout) |
+| `-i`, `--install` | merges into the Evolution filters, backing up the existing file |
+| `-m`, `--map user@server=UID` | maps a Thunderbird account to an Evolution account (`local` = On This Computer) |
+| `-h`, `--help` | shows the help |
 
-Gli account vengono associati automaticamente per server e utente, quindi vanno prima configurati in Evolution.
-L'UID di un account è il nome del suo file in `~/.config/evolution/sources/`, senza `.source`.
+Accounts are matched automatically by server and user, so set them up in Evolution first.
+The UID of an account is the name of its file in `~/.config/evolution/sources/`, without `.source`.
 
-In installazione, una regola con lo stesso titolo e la stessa origine di una esistente la sostituisce.
+When installing, a rule with the same title and source as an existing one replaces it.
 
-## Regole di conversione
+## Conversion rules
 
-- Dopo "sposta" o "elimina" viene aggiunto "interrompi elaborazione", come fa Thunderbird.
-- "A" controlla solo il campo To, non anche Cc.
-- Stato ed etichette vengono applicati prima dello spostamento.
-- Se una condizione non è convertibile, un filtro "tutte le condizioni" viene scartato; in un filtro "almeno una" viene ignorata solo quella condizione.
-- I filtri solo manuali vengono creati disattivati.
-- Ogni problema viene segnalato con un avviso su stderr.
+- "Stop Processing" is added after "move" or "delete", as Thunderbird does.
+- "To" checks the To field only, not Cc.
+- Status and labels are applied before the message is moved.
+- If a condition cannot be converted, a "match all" filter is skipped entirely; in a "match any" filter only that condition is ignored.
+- Manual-only filters are created disabled.
+- Every problem is reported as a warning on stderr.
 
-## Limiti
+## Limitations
 
-- In Thunderbird un filtro vale per un solo account; in Evolution vale per la posta di tutti gli account.
-- "Cambia priorità", etichette personalizzate, risposte automatiche, inoltri e azioni sul server POP3 non vengono convertiti.
+- A Thunderbird filter applies to a single account; in Evolution it applies to the mail of all accounts.
+- "Change priority", custom tags, automatic replies, forwarding and POP3 server actions are not converted.
 
-## Test
+## Tests
 
 ```bash
 composer test
