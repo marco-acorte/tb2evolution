@@ -1,6 +1,6 @@
 {
     "name": "marco-acorte/tb2evolution",
-    "description": "Converte i filtri messaggi di Thunderbird nel formato di Evolution",
+    "description": "Converts Thunderbird message filters to the Evolution format",
     "type": "project",
     "license": "proprietary",
     "require": {

@@ -11,7 +11,7 @@ function check(string $name, mixed $expected, mixed $actual): void
     global $failures;
     if ($expected !== $actual) {
         $failures++;
-        echo "FAIL $name\n  atteso:  " . var_export($expected, true) . "\n  trovato: " . var_export($actual, true) . "\n";
+        echo "FAIL $name\n  expected: " . var_export($expected, true) . "\n  actual:   " . var_export($actual, true) . "\n";
     }
 }
 
@@ -29,34 +29,34 @@ DAT;
 $accounts = ['mario@example.it@mail.example.it' => 'abc'];
 
 $rule = parseFilterFile($dat)[0];
-check('nome con virgolette', 'Prova "uno"', $rule['name']);
-check('valore con parentesi', '[x] (test)', parseCondition($rule['condition'])[0]['value']);
+check('name with quotes', 'Prova "uno"', $rule['name']);
+check('value with parentheses', '[x] (test)', parseCondition($rule['condition'])[0]['value']);
 
 $warnings = [];
 [$converted] = convertRule($rule, $accounts, $warnings);
-check('OR: condizione non supportata ignorata', 2, count($converted['conditions']));
-check('OR: avviso', 1, count($warnings));
-check('To non include Cc', 'header', $converted['conditions'][1]['name']);
-check('stato prima di sposta, poi stop', ['set-status', 'move-to-folder', 'stop'], array_column($converted['actions'], 'name'));
-check('URI cartella', 'folder://abc/INBOX/Fatture%20e%20ricevute', $converted['actions'][1]['values'][0][2]);
+check('OR: unsupported condition ignored', 2, count($converted['conditions']));
+check('OR: warning', 1, count($warnings));
+check('To does not include Cc', 'header', $converted['conditions'][1]['name']);
+check('status before move, then stop', ['set-status', 'move-to-folder', 'stop'], array_column($converted['actions'], 'name'));
+check('folder URI', 'folder://abc/INBOX/Fatture%20e%20ricevute', $converted['actions'][1]['values'][0][2]);
 
 $rule['condition'] = 'AND (subject,contains,x) AND (priority,is,Highest)';
 $warnings = [];
-check('AND: condizione non supportata scarta il filtro', [], convertRule($rule, $accounts, $warnings));
+check('AND: unsupported condition skips the filter', [], convertRule($rule, $accounts, $warnings));
 $rule['condition'] = 'AND (subject,contains,x)';
-check('account mancante scarta il filtro', [], convertRule($rule, [], $warnings));
+check('missing account skips the filter', [], convertRule($rule, [], $warnings));
 
-check('utente senza dominio', ['bob@example.org' => 'u1'], matchAccounts(
+check('user without domain', ['bob@example.org' => 'u1'], matchAccounts(
     ['bob@example.org'],
     [['uid' => 'u1', 'host' => 'example.org', 'user' => 'bob@example.org', 'enabled' => true]],
 ));
 
 $existing = '<filteroptions><ruleset><rule enabled="true" grouping="all" source="incoming"><title>Mio</title></rule></ruleset></filteroptions>';
 $once = buildXml([$converted], $existing);
-check('unione idempotente', $once, buildXml([$converted], $once));
-check('regole esistenti conservate', 2, substr_count($once, '<rule '));
+check('idempotent merge', $once, buildXml([$converted], $once));
+check('existing rules preserved', 2, substr_count($once, '<rule '));
 
-// ogni parte e opzione generata deve esistere nella definizione di Evolution installata
+// every generated part and option must exist in the installed Evolution definition
 $definition = '/usr/share/evolution/filtertypes.xml';
 if (is_file($definition)) {
     $types = new DOMDocument();
@@ -85,18 +85,18 @@ if (is_file($definition)) {
     foreach (['partset' => $parts, 'actionset' => $actions] as $set => $list) {
         foreach ($list as $part) {
             $base = "//$set/part[@name='{$part['name']}']";
-            check("parte {$part['name']}", 1, $xpath->query($base)->length);
+            check("part {$part['name']}", 1, $xpath->query($base)->length);
             foreach ($part['values'] as [$type, $name, $content]) {
                 $input = "$base/input[@name='$name']";
-                check("campo {$part['name']}/$name", 1, $xpath->query($input)->length);
-                // le etichette sono opzioni generate a runtime
+                check("field {$part['name']}/$name", 1, $xpath->query($input)->length);
+                // labels are options generated at runtime
                 if ($type === 'option' && !$xpath->query("$input/dynamic")->length) {
-                    check("opzione {$part['name']}/$content", 1, $xpath->query("$input/option[@value='$content']")->length);
+                    check("option {$part['name']}/$content", 1, $xpath->query("$input/option[@value='$content']")->length);
                 }
             }
         }
     }
 }
 
-echo $failures ? "$failures test falliti\n" : "Tutti i test superati\n";
+echo $failures ? "$failures tests failed\n" : "All tests passed\n";
 exit($failures ? 1 : 0);

@@ -4,8 +4,8 @@
 declare(strict_types=1);
 
 /**
- * Converte i filtri messaggi di Thunderbird (msgFilterRules.dat)
- * nel formato di Evolution (filters.xml).
+ * Converts Thunderbird message filters (msgFilterRules.dat)
+ * to the Evolution format (filters.xml).
  */
 
 const HELP = <<<'TXT'
@@ -39,7 +39,7 @@ const LABELS = [
     '$label5' => 'later',
 ];
 
-/* ---------------------------------------------------------------- lettura Thunderbird */
+/* ---------------------------------------------------------------- reading Thunderbird */
 
 /** @return list<array{name:string,enabled:bool,type:int,condition:string,actions:list<array{0:string,1:string}>}> */
 function parseFilterFile(string $content): array
@@ -81,9 +81,9 @@ function parseFilterFile(string $content): array
 }
 
 /**
- * Stessa scansione di nsMsgFilterList::ParseCondition.
+ * Same scanning as nsMsgFilterList::ParseCondition.
  *
- * @return list<array{bool:string,attr:string,custom:bool,op:string,value:string}|null> null = tutti i messaggi
+ * @return list<array{bool:string,attr:string,custom:bool,op:string,value:string}|null> null = all messages
  */
 function parseCondition(string $condition): array
 {
@@ -128,15 +128,15 @@ function parseCondition(string $condition): array
     return $terms;
 }
 
-/* ---------------------------------------------------------------- conversione */
+/* ---------------------------------------------------------------- conversion */
 
-/** Parte di una regola Evolution: nome + valori [tipo, nome, contenuto...]. */
+/** Part of an Evolution rule: name + values [type, name, content...]. */
 function part(string $name, array ...$values): array
 {
     return ['name' => $name, 'values' => $values];
 }
 
-/** Restituisce null se Evolution non ha una condizione equivalente. */
+/** Returns null if Evolution has no equivalent condition. */
 function convertTerm(?array $term): ?array
 {
     if ($term === null) {
@@ -167,7 +167,7 @@ function convertTerm(?array $term): ?array
         case 'subject':
             return $match === null ? null : part('subject', ['option', 'subject-type', $match], ['string', 'subject', $value]);
         case 'to':
-            // la parte "to" di Evolution controlla anche Cc: serve l'intestazione specifica
+            // Evolution's "to" part also checks Cc: the specific header is needed
             return $match === null ? null : $header('To', $match, $value);
         case 'cc':
         case 'to or cc':
@@ -213,7 +213,7 @@ function convertTerm(?array $term): ?array
     }
 }
 
-/** Stessa codifica di camel_url_encode(). */
+/** Same encoding as camel_url_encode(). */
 function camelEncode(string $text, string $extra): string
 {
     return preg_replace_callback(
@@ -223,7 +223,7 @@ function camelEncode(string $text, string $extra): string
     );
 }
 
-/** @return array{account:string,path:string} account nella forma utente@server, oppure "local" */
+/** @return array{account:string,path:string} account as user@server, or "local" */
 function parseFolderUri(string $uri): array
 {
     if (!preg_match('#^(imap|mailbox)://(?:([^/]*)@)?([^/@]+)/(.+)$#', $uri, $m)) {
@@ -239,7 +239,7 @@ function parseFolderUri(string $uri): array
 }
 
 /**
- * @param array<string,string> $accounts utente@server => UID Evolution
+ * @param array<string,string> $accounts user@server => Evolution UID
  */
 function folderUri(string $tbUri, array $accounts): string
 {
@@ -256,7 +256,7 @@ function folderUri(string $tbUri, array $accounts): string
 
 /**
  * @param list<string> $warnings
- * @return list<array> azioni nell'ordine in cui Evolution deve eseguirle
+ * @return list<array> actions in the order Evolution must run them
  */
 function convertActions(array $actions, array $accounts, array &$warnings): array
 {
@@ -304,7 +304,7 @@ function convertActions(array $actions, array $accounts, array &$warnings): arra
         }
     }
 
-    // Camel sposta subito il messaggio: stato ed etichette vanno impostati prima
+    // Camel moves the message immediately: status and labels must be set first
     $result = [...$flags, ...$copies, ...$final];
     if ($stop) {
         $result[] = part('stop');
@@ -315,7 +315,7 @@ function convertActions(array $actions, array $accounts, array &$warnings): arra
 
 /**
  * @param list<string> $warnings
- * @return list<array> regole Evolution (vuoto se il filtro non è convertibile)
+ * @return list<array> Evolution rules (empty if the filter cannot be converted)
  */
 function convertRule(array $rule, array $accounts, array &$warnings): array
 {
@@ -344,7 +344,7 @@ function convertRule(array $rule, array $accounts, array &$warnings): array
                 continue;
             }
             $text = "unsupported condition ({$term['attr']},{$term['op']},{$term['value']})";
-            // togliere una condizione da un AND allargherebbe il filtro
+            // dropping a condition from an AND would widen the filter
             if ($grouping === 'all') {
                 return $skip($text);
             }
@@ -393,7 +393,7 @@ function convertRule(array $rule, array $accounts, array &$warnings): array
     ], $sources);
 }
 
-/* ---------------------------------------------------------------- XML di Evolution */
+/* ---------------------------------------------------------------- Evolution XML */
 
 function element(DOMNode $parent, string $name, array $attributes = [], ?string $text = null): DOMElement
 {
@@ -435,8 +435,8 @@ function appendPart(DOMElement $set, array $part): void
 }
 
 /**
- * Aggiunge le regole al documento, sostituendo quelle con lo stesso titolo e origine
- * (così ripetere la conversione non crea doppioni).
+ * Adds the rules to the document, replacing those with the same title and source
+ * (so repeating the conversion creates no duplicates).
  */
 function buildXml(array $rules, ?string $existing = null): string
 {
@@ -486,7 +486,7 @@ function buildXml(array $rules, ?string $existing = null): string
     return $document->saveXML();
 }
 
-/** Evolution identifica le regole per titolo: i doppioni vanno distinti. */
+/** Evolution identifies rules by title: duplicates must be told apart. */
 function uniqueTitles(array $rules): array
 {
     $seen = [];
@@ -505,7 +505,7 @@ function uniqueTitles(array $rules): array
     return $rules;
 }
 
-/* ---------------------------------------------------------------- ambiente */
+/* ---------------------------------------------------------------- environment */
 
 function homeDir(): string
 {
@@ -542,9 +542,9 @@ function findProfile(): ?string
 }
 
 /**
- * Solo gli account ancora configurati: le cartelle di account rimossi vengono ignorate.
+ * Only accounts still configured: folders of removed accounts are ignored.
  *
- * @return array<string,string> etichetta account => percorso di msgFilterRules.dat
+ * @return array<string,string> account label => path of msgFilterRules.dat
  */
 function profileFilterFiles(string $profile): array
 {
@@ -594,13 +594,13 @@ function evolutionAccounts(string $configDir): array
             ];
         }
     }
-    // gli account attivi hanno la precedenza
+    // enabled accounts take precedence
     usort($accounts, fn ($a, $b) => $b['enabled'] <=> $a['enabled']);
 
     return $accounts;
 }
 
-/** Associa gli account citati nei filtri a quelli di Evolution (server e utente). */
+/** Matches the accounts named in the filters to Evolution's (server and user). */
 function matchAccounts(array $wanted, array $evolution): array
 {
     $map = [];
@@ -642,7 +642,7 @@ function writeFile(string $path, string $content): void
     }
 }
 
-/* ---------------------------------------------------------------- riga di comando */
+/* ---------------------------------------------------------------- command line */
 
 function main(array $argv): int
 {
@@ -778,7 +778,7 @@ function main(array $argv): int
     return 0;
 }
 
-// i test definiscono la costante per caricare solo le funzioni
+// tests define the constant to load the functions only
 if (PHP_SAPI === 'cli' && !defined('TB2EVOLUTION_TEST')) {
     try {
         exit(main($_SERVER['argv']));
